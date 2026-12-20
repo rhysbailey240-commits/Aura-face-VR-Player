@@ -51,7 +51,7 @@ jobs:
           PY
           sleep 3; done
           adb shell input tap 1200 540; sleep 2; adb exec-out screencap -p > shots/1-home.png
-          adb shell input tap 1200 540; sleep 1; adb shell input tap 2015 95; sleep 3; adb shell input swipe 1200 800 1200 300 300; sleep 2; adb exec-out screencap -p > shots/1b-picker.png; adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
+          adb shell input tap 1200 540; sleep 1; adb shell input tap 2015 95; sleep 3; adb shell input swipe 1200 800 1200 300 300; sleep 1; adb shell input swipe 1200 800 1200 300 300; sleep 2; adb exec-out screencap -p > shots/1b-picker.png; adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
           python3 - <<'PY'
           import re, subprocess, xml.etree.ElementTree as ET
           def tap_text(path, needles):
