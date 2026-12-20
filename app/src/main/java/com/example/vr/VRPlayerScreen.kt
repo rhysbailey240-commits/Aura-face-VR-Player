@@ -1760,7 +1760,10 @@ fun VRPlayerScreen(
         hasManualOverride = hasManualOrientationOverride
     )
 
-    LaunchedEffect(effectiveOrientationMode, isInMultiWindow, isLargeScreenSw600) {
+    // showWebSniffer 入键：浏览器打开时锁竖屏（这里不套策略），
+    // 关闭/转VR时本 effect 重跑重套（双屏=横屏），避免方向被浏览器锁死或竞态盖掉。
+    LaunchedEffect(effectiveOrientationMode, isInMultiWindow, isLargeScreenSw600, showWebSniffer) {
+        if (showWebSniffer) return@LaunchedEffect
         activity?.requestedOrientation = ScreenOrientationPolicy.resolveRequestedOrientation(
             effectiveMode = effectiveOrientationMode,
             isInMultiWindow = isInMultiWindow,
@@ -4702,6 +4705,8 @@ fun VRPlayerScreen(
             onCloseWebSniffer = { showWebSniffer = false },
             onPlayWebChoice = { url, pageUrl, cookie, subtitleName, subtitleCues ->
                 showWebSniffer = false
+                // 浏览器版：点「转VR」直接进双屏（方向策略随之强制横屏）
+                isSplitScreenVR = true
                 HttpPlaybackHeaders.forWebPlayback(pageUrl, url, cookie)
                 pendingWebSubtitle = subtitleCues.takeIf { it.isNotEmpty() }?.let {
                     WebSubtitle(name = subtitleName ?: "web", cues = it)
