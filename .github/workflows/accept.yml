@@ -37,6 +37,19 @@ jobs:
           adb install -r "$APK" | tee shots/install.txt
           adb shell monkey -p com.aistudio.vrplayer.vrmjpy -c android.intent.category.LAUNCHER 1
           sleep 12
+          for i in 1 2 3 4; do adb shell uiautomator dump /sdcard/uid.xml >/dev/null 2>&1; adb pull /sdcard/uid.xml shots/uid$i.xml >/dev/null 2>&1 || true; python3 - shots/uid$i.xml <<'PY'
+          import re,subprocess,sys,xml.etree.ElementTree as ET
+          try: root=ET.parse(sys.argv[1]).getroot()
+          except Exception: raise SystemExit
+          for n in root.iter('node'):
+              t=(n.get('text') or '')
+              if t in ('Got it','Wait','Decline','拒绝','同意'):
+                  m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds') or '')
+                  if m:
+                      x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+                      print('dismiss',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); break
+          PY
+          sleep 3; done
           adb exec-out screencap -p > shots/1-home.png
           adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
           python3 - <<'PY'
