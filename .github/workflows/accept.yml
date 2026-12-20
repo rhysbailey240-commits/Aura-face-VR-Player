@@ -50,7 +50,7 @@ jobs:
                       print('dismiss',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); break
           PY
           sleep 3; done
-          adb shell input tap 1200 540; sleep 25; adb shell input tap 1200 540; sleep 5; adb exec-out screencap -p > shots/1-home.png
+          adb shell input tap 1200 540; sleep 2; adb exec-out screencap -p > shots/1-home.png
           adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
           python3 - <<'PY'
           import re, subprocess, xml.etree.ElementTree as ET
