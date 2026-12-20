@@ -12,8 +12,6 @@ jobs:
         with: {submodules: recursive}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
       - name: SDK
         run: |
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
