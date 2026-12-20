@@ -890,13 +890,15 @@
     <string name="url_play_action">播放</string>
     <string name="url_play_invalid">地址需以 http:// 或 https:// 开头</string>
     <string name="url_play_playing_title">URL 视频</string>
-    <string name="web_sniffer_title">网页直链播放</string>
-    <string name="web_sniffer_entry_desc">打开网页，自动识别视频直链并直接播放</string>
+    <string name="web_sniffer_title">网页浏览器·转VR</string>
+    <string name="web_sniffer_entry_desc">竖屏浏览网页，看见视频点转VR直接双屏播放</string>
     <string name="web_sniffer_privacy_hint">仅显示来源，不显示完整链接</string>
-    <string name="web_sniffer_url_hint">输入网页地址</string>
+    <string name="web_sniffer_url_hint">输入网址或关键词搜索</string>
     <string name="web_sniffer_open">打开</string>
     <string name="web_sniffer_found">发现 %1$d 条视频直链（点击播放）</string>
     <string name="web_sniffer_empty">还没有抓到直链 —— 在网页里播放一下视频再回来看</string>
+    <string name="web_browser_to_vr">转VR播放（%1$d 条流）</string>
+    <string name="web_browser_to_vr_wait">转VR（先在网页里播放视频）</string>
     <!-- v2.8.3：HLS 多码率选择 + 网页外挂字幕 -->
     <string name="web_sniffer_quality_title">选择清晰度</string>
     <string name="web_sniffer_subtitle_title">字幕 %1$d 条（选中后随片挂载，可导出）</string>
