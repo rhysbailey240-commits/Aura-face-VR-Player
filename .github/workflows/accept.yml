@@ -51,7 +51,7 @@ jobs:
           PY
           sleep 3; done
           adb shell input tap 1200 540; sleep 2; adb exec-out screencap -p > shots/1-home.png
-          adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
+          adb shell input tap 2015 95; sleep 3; adb exec-out screencap -p > shots/1b-picker.png; adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
           python3 - <<'PY'
           import re, subprocess, xml.etree.ElementTree as ET
           def tap_text(path, needles):
@@ -65,7 +65,7 @@ jobs:
                           x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
                           print('tap',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); return True
               print('not found',needles); return False
-          tap_text('shots/ui1.xml',['网页','浏览器','直链','Web'])
+          tap_text('shots/ui1.xml',['网页浏览器','网页','浏览器','Web'])
           PY
           sleep 6
           adb exec-out screencap -p > shots/2-browser.png
