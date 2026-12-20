@@ -91,7 +91,7 @@ jobs:
                           x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
                           print('tap',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); return True
               print('not found',needles); return False
-          tap_text('shots/ui3.xml',['转VR','VR'])
+          tap_text('shots/ui3.xml',['Play in VR','转VR'])
           PY
           sleep 6
           adb exec-out screencap -p > shots/4-vr.png
