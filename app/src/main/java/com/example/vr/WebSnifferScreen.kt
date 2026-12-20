@@ -13,12 +13,16 @@
 package com.example.vr
 
 import android.annotation.SuppressLint
+import androidx.activity.compose.BackHandler
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -43,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -142,6 +149,19 @@ fun WebSnifferScreen(
     val streams = remember { mutableStateListOf<VideoSniffer.SniffedStream>() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    // 浏览器版：后退/前进可用态（页面变化时同步）
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
+
+    // 浏览器版：打开即锁竖屏浏览。关闭/转VR时不在这里恢复方向：
+    // onDispose 与父层方向 LaunchedEffect 的先后不确定，恢复旧方向可能盖掉
+    // 双屏横屏且父层 effect 不再重跑。方向统一由 VRPlayerScreen 在
+    // showWebSniffer 变化时重套策略（转VR=双屏横屏，关浏览器=播放器策略）。
+    DisposableEffect(Unit) {
+        val act = context as? Activity
+        act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { }
+    }
 
     // ---------------- v2.8.3 新增状态 ----------------
     /** 正在探测（跟 302 / 解析主清单）的流；条目上转圈，同时防重复点击 */
@@ -271,7 +291,7 @@ fun WebSnifferScreen(
      *  3. **不是清单 / 探测失败** → 用最终地址播。**探测失败不阻断播放**：
      *     个别 CDN 对额外请求过敏，或只认特定 Range，此时原样播放往往仍能成功。
      */
-    fun tapStream(s: VideoSniffer.SniffedStream) {
+    fun tapStream(s: VideoSniffer.SniffedStream, autoHighest: Boolean = false) {
         if (resolvingUrl != null) return
         variantPicker = null
         resolvingUrl = s.url
@@ -284,8 +304,11 @@ fun WebSnifferScreen(
                 // HLS 里声明的外挂字幕轨（TYPE=SUBTITLES）—— 这是「网页字幕」最可靠的来源，
                 // 比等页面去请求 .vtt 更早拿到，也不依赖页面的播放器实现。
                 master.subtitleTracks.forEach { t -> t.uri?.let { enqueueSubtitle(it, t.label) } }
-                if (master.variants.size > 1) {
+                if (master.variants.size > 1 && !autoHighest) {
                     variantPicker = s to master.variants
+                } else if (autoHighest) {
+                    // 浏览器版「转VR」直接播：自动选最高码率档，不弹码率选择
+                    startPlay(s, master.best()?.uri ?: master.variants.first().uri)
                 } else {
                     startPlay(s, master.variants.first().uri)
                 }
@@ -301,8 +324,13 @@ fun WebSnifferScreen(
     fun open() {
         val raw = input.trim()
         if (raw.isBlank()) return
-        val url = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw
-                  else "https://$raw"
+        val url = when {
+            raw.startsWith("http://", true) || raw.startsWith("https://", true) -> raw
+            // 浏览器版：像浏览器一样，输入关键词直接搜索（无点或含空格判为关键词）
+            raw.contains(' ') || !raw.contains('.') ->
+                "https://www.bing.com/search?q=" + java.net.URLEncoder.encode(raw, "UTF-8")
+            else -> "https://$raw"
+        }
         streams.clear()
         // v2.8.3：换页面必须把上一页的字幕/码率选择一并清掉，
         // 否则用户会在新页面上看到上一个站点的字幕候选（点下去必然解析失败）
@@ -318,6 +346,12 @@ fun WebSnifferScreen(
         subProgress.clear()
         loading = true
         webViewRef?.loadUrl(url)
+    }
+
+    // 浏览器版：系统返回先退网页历史，退无可退才关浏览器（像正常浏览器）
+    BackHandler {
+        val wv = webViewRef
+        if (wv != null && wv.canGoBack()) wv.goBack() else onClose()
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFC18171C))) {
@@ -358,6 +392,28 @@ fun WebSnifferScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 浏览器版导航：后退 / 前进 / 刷新 / 首页
+            TextButton(
+                onClick = { webViewRef?.goBack() },
+                enabled = canGoBack,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+            ) { Text("‹", fontSize = 20.sp, color = if (canGoBack) Color.White else Color.White.copy(alpha = 0.3f)) }
+            TextButton(
+                onClick = { webViewRef?.goForward() },
+                enabled = canGoForward,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+            ) { Text("›", fontSize = 20.sp, color = if (canGoForward) Color.White else Color.White.copy(alpha = 0.3f)) }
+            TextButton(
+                onClick = { webViewRef?.reload() },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+            ) { Text("↻", fontSize = 16.sp, color = Color.White) }
+            TextButton(
+                onClick = {
+                    streams.clear()
+                    webViewRef?.loadDataWithBaseURL(HOME_BASE, HOME_HTML, "text/html", "UTF-8", null)
+                },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+            ) { Text("⌂", fontSize = 16.sp, color = Color.White) }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
@@ -409,9 +465,48 @@ fun WebSnifferScreen(
                         setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        // 浏览器版：正常网页浏览体验 + 让页面视频能自动起播以便嗅探
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.setSupportMultipleWindows(true)
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        webChromeClient = object : WebChromeClient() {
+                            // window.open 的新窗口在本页打开，不丢页面
+                            override fun onCreateWindow(
+                                view: WebView?, isDialog: Boolean,
+                                isUserGesture: Boolean, resultMsg: android.os.Message?,
+                            ): Boolean {
+                                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                                transport?.webView = view
+                                resultMsg?.sendToTarget()
+                                return true
+                            }
+                        }
                         // 桌面 UA：部分站点对移动 UA 不返回视频流（只给 App 跳转）
                         settings.userAgentString = DESKTOP_UA
                         webViewClient = object : WebViewClient() {
+                            // 浏览器版：http(s) 一律在本页打开；intent:// 等外跳尝试交给系统，失败不崩
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?, request: WebResourceRequest?,
+                            ): Boolean {
+                                val u = request?.url?.toString() ?: return false
+                                if (u.startsWith("http://", true) || u.startsWith("https://", true)) {
+                                    return false
+                                }
+                                runCatching {
+                                    val intent = android.content.Intent.parseUri(
+                                        u, android.content.Intent.URI_INTENT_SCHEME,
+                                    )
+                                    intent.addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                                    intent.component = null
+                                    intent.selector = null
+                                    context.startActivity(intent)
+                                }
+                                return true
+                            }
                             override fun shouldInterceptRequest(
                                 view: WebView?,
                                 request: WebResourceRequest?,
@@ -442,15 +537,24 @@ fun WebSnifferScreen(
                                 favicon: Bitmap?,
                             ) {
                                 loading = true
+                                // 浏览器版：地址栏跟随真实导航（含点链接跳转）
+                                if (!url.isNullOrBlank() && !url.startsWith(HOME_BASE)) input = url
+                                canGoBack = view?.canGoBack() == true
+                                canGoForward = view?.canGoForward() == true
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 loading = false
+                                canGoBack = view?.canGoBack() == true
+                                canGoForward = view?.canGoForward() == true
+                                if (!url.isNullOrBlank() && !url.startsWith(HOME_BASE)) input = url
                                 pageUrl = url ?: ""
                                 currentHost = url?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: ""
                             }
                         }
                         webViewRef = this
+                        // 浏览器版首页：快捷方式页（点链接即在本页打开）
+                        loadDataWithBaseURL(HOME_BASE, HOME_HTML, "text/html", "UTF-8", null)
                     }
                 },
             )
@@ -474,6 +578,24 @@ fun WebSnifferScreen(
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = 10.sp,
             )
+            // 浏览器版：醒目大「转VR」按钮，嗅到流即可点，自动选最佳流
+            // （streams 已按清晰度降序、MP4 优先排序，first 即最佳）
+            Button(
+                onClick = { streams.firstOrNull()?.let { tapStream(it, autoHighest = true) } },
+                enabled = streams.isNotEmpty() && resolvingUrl == null,
+                modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accentColor,
+                    contentColor = accentOnColor,
+                ),
+            ) {
+                Text(
+                    text = if (streams.isEmpty()) stringResource(R.string.web_browser_to_vr_wait)
+                           else stringResource(R.string.web_browser_to_vr, streams.size),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             if (streams.isEmpty()) {
                 Text(
                     text = stringResource(R.string.web_sniffer_empty),
@@ -631,6 +753,23 @@ fun WebSnifferScreen(
         }
     }
 }
+
+/** 浏览器版首页（快捷方式） */
+private const val HOME_BASE = "https://aura-browser.local/"
+private val HOME_HTML = """
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#18171c;color:#fff;font-family:sans-serif;margin:0;padding:28px 18px}
+h1{font-size:22px;margin:0 0 6px}p{color:#aaa;font-size:13px;margin:0 0 24px}
+a{display:block;background:rgba(255,255,255,.08);color:#fff;text-decoration:none;
+padding:16px;border-radius:12px;margin:10px 0;font-size:16px}</style></head>
+<body><h1>Aura 浏览器</h1><p>竖屏浏览网页，看见视频点下方「转VR」直接双屏播放</p>
+<a href="https://m.baidu.com">百度</a>
+<a href="https://www.bing.com">Bing 搜索</a>
+<a href="https://m.bilibili.com">哔哩哔哩</a>
+<a href="https://m.youtube.com">YouTube</a>
+</body></html>
+""".trimIndent()
 
 /** 桌面版 Chrome UA —— 让站点按桌面规则返回视频源 */
 private const val DESKTOP_UA =
