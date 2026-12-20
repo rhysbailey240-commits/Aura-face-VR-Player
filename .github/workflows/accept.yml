@@ -70,8 +70,8 @@ jobs:
           sleep 6
           adb exec-out screencap -p > shots/2-browser.png
           adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.xml || true
-          adb shell input tap 540 300; sleep 1
-          adb shell input text 'example.com'; adb shell input keyevent 66; sleep 8
+          adb shell input tap 760 240; sleep 1
+          adb shell input text 'example.com'; sleep 1; adb shell input tap 980 240; sleep 8
           adb exec-out screencap -p > shots/3-webpage.png
           adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
           python3 - <<'PY'
