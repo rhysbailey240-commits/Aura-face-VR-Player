@@ -890,13 +890,15 @@
     <string name="url_play_action">Play</string>
     <string name="url_play_invalid">The address must start with http:// or https://</string>
     <string name="url_play_playing_title">URL video</string>
-    <string name="web_sniffer_title">Web video playback</string>
+    <string name="web_sniffer_title">Web browser · VR</string>
     <string name="web_sniffer_entry_desc">Open a page and play its video stream directly</string>
     <string name="web_sniffer_privacy_hint">Shows source only, never the full URL</string>
     <string name="web_sniffer_url_hint">Enter a web address</string>
     <string name="web_sniffer_open">Open</string>
     <string name="web_sniffer_found">Found %1$d video stream(s) — tap to play</string>
     <string name="web_sniffer_empty">No stream yet — play the video on the page, then check back</string>
+    <string name="web_browser_to_vr">Play in VR (%1$d streams)</string>
+    <string name="web_browser_to_vr_wait">VR (play a video on the page first)</string>
     <!-- v2.8.3：HLS variant picker + page subtitles -->
     <string name="web_sniffer_quality_title">Choose quality</string>
     <string name="web_sniffer_subtitle_title">%1$d subtitle track(s) — attach on play, exportable</string>
