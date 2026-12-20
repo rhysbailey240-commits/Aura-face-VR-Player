@@ -93,8 +93,10 @@ jobs:
               print('not found',needles); return False
           tap_text('shots/ui3.xml',['Play in VR','转VR'])
           PY
-          sleep 20
+          sleep 10
           adb exec-out screencap -p > shots/4-vr.png
+          sleep 10
+          adb exec-out screencap -p > shots/4b-vr.png
           adb shell dumpsys window windows | grep -i -A2 -B2 orientation > shots/orientation.txt || true
           adb logcat -d > shots/logcat.txt || true
           ls -l shots
