@@ -37,7 +37,7 @@ jobs:
           adb install -r "$APK" | tee shots/install.txt
           adb shell settings put global hide_error_dialogs 1; adb shell monkey -p com.aistudio.vrplayer.vrmjpy -c android.intent.category.LAUNCHER 1
           sleep 12
-          for i in 1 2 3 4 5 6; do adb shell input tap 1345 900; sleep 1; adb shell input tap 1550 520; adb shell uiautomator dump /sdcard/uid.xml >/dev/null 2>&1; adb pull /sdcard/uid.xml shots/uid$i.xml >/dev/null 2>&1 || true; python3 - shots/uid$i.xml <<'PY'
+          for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input tap 1345 900; sleep 1; adb shell input tap 1550 520; adb shell uiautomator dump /sdcard/uid.xml >/dev/null 2>&1; adb pull /sdcard/uid.xml shots/uid$i.xml >/dev/null 2>&1 || true; python3 - shots/uid$i.xml <<'PY'
           import re,subprocess,sys,xml.etree.ElementTree as ET
           try: root=ET.parse(sys.argv[1]).getroot()
           except Exception: raise SystemExit
