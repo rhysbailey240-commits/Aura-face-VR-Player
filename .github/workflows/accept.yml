@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   accept:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -23,9 +23,9 @@ jobs:
         run: |
           keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci-temp.jks" -alias upload -keyalg RSA -keysize 2048 -validity 3650 -storepass android -keypass android -dname "CN=AuraLens CI, OU=Dev, O=AuraLens, L=Unknown, ST=Unknown, C=US"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-temp.jks" >> "$GITHUB_ENV"
-      - name: Build x86_64 for emulator
+      - name: Build arm64 for ARM emulator
         env: {STORE_PASSWORD: android, KEY_PASSWORD: android}
-        run: gradle :app:assembleStandardRelease -PtargetAbi=x86_64 -x lintVitalStandardRelease --no-daemon
+        run: gradle :app:assembleStandardRelease -x lintVitalStandardRelease --no-daemon
       - name: Acceptance script
         run: |
           cat > accept.sh <<'EOS'
@@ -88,7 +88,7 @@ jobs:
         with:
           api-level: 35
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_6
           script: bash accept.sh
       - uses: actions/upload-artifact@v4
