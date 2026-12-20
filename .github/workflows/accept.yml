@@ -1,0 +1,99 @@
+name: Aura browser acceptance
+on:
+  push:
+    paths: ['.github/workflows/accept.yml']
+  workflow_dispatch:
+jobs:
+  accept:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: recursive}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: SDK
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-37.0" "ndk;30.0.16248370" "cmake;4.1.2"
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '9.6.1'}
+      - name: Keystore
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci-temp.jks" -alias upload -keyalg RSA -keysize 2048 -validity 3650 -storepass android -keypass android -dname "CN=AuraLens CI, OU=Dev, O=AuraLens, L=Unknown, ST=Unknown, C=US"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-temp.jks" >> "$GITHUB_ENV"
+      - name: Build x86_64 for emulator
+        env: {STORE_PASSWORD: android, KEY_PASSWORD: android}
+        run: gradle :app:assembleStandardRelease -PtargetAbi=x86_64 -x lintVitalStandardRelease --no-daemon
+      - name: Acceptance script
+        run: |
+          cat > accept.sh <<'EOS'
+          #!/bin/bash
+          set -x
+          mkdir -p shots
+          APK=$(ls app/build/outputs/apk/standard/release/*.apk | head -1)
+          echo "APK=$APK"; ls -l "$APK"
+          adb install -r "$APK" | tee shots/install.txt
+          adb shell monkey -p com.aistudio.vrplayer.vrmjpy -c android.intent.category.LAUNCHER 1
+          sleep 12
+          adb exec-out screencap -p > shots/1-home.png
+          adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          def tap_text(path, needles):
+              try: root=ET.parse(path).getroot()
+              except Exception as e: print('parse fail',e); return False
+              for n in root.iter('node'):
+                  t=(n.get('text') or '')+(n.get('content-desc') or '')
+                  if any(x in t for x in needles):
+                      m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+                      if m:
+                          x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+                          print('tap',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); return True
+              print('not found',needles); return False
+          tap_text('shots/ui1.xml',['网页','浏览器','直链','Web'])
+          PY
+          sleep 6
+          adb exec-out screencap -p > shots/2-browser.png
+          adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.xml || true
+          adb shell input tap 540 300; sleep 1
+          adb shell input text 'example.com'; adb shell input keyevent 66; sleep 8
+          adb exec-out screencap -p > shots/3-webpage.png
+          adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          def tap_text(path, needles):
+              try: root=ET.parse(path).getroot()
+              except Exception as e: print('parse fail',e); return False
+              for n in root.iter('node'):
+                  t=(n.get('text') or '')+(n.get('content-desc') or '')
+                  if any(x in t for x in needles):
+                      m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+                      if m:
+                          x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+                          print('tap',t,x,y); subprocess.run(['adb','shell','input','tap',str(x),str(y)]); return True
+              print('not found',needles); return False
+          tap_text('shots/ui3.xml',['转VR','VR'])
+          PY
+          sleep 6
+          adb exec-out screencap -p > shots/4-vr.png
+          adb shell dumpsys window windows | grep -i -A2 -B2 orientation > shots/orientation.txt || true
+          adb logcat -d > shots/logcat.txt || true
+          ls -l shots
+          EOS
+          chmod +x accept.sh
+      - name: Emulator acceptance
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash accept.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aura-acceptance-shots
+          path: shots/
+          if-no-files-found: warn
