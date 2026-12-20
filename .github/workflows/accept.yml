@@ -76,7 +76,7 @@ jobs:
           adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
           adb shell input tap 760 240; sleep 1; adb shell input keycombination 113 29; adb shell input keyevent 67
           adb shell input text 'https://hls-js.netlify.app/demo/'; sleep 1; adb shell input tap 980 240; sleep 12; adb shell monkey -p com.aistudio.vrplayer.vrmjpy -c android.intent.category.LAUNCHER 1; sleep 8
-          adb shell input tap 540 900; sleep 6; adb exec-out screencap -p > shots/3b-video.png
+          adb shell input tap 540 900; sleep 6; adb shell input keyevent 4; sleep 2; adb exec-out screencap -p > shots/3b-video.png
           adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
           python3 - <<'PY'
           import re, subprocess, xml.etree.ElementTree as ET
